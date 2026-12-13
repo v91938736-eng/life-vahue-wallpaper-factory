@@ -2,8 +2,8 @@ name: Daily wallpaper publication
 
 on:
   schedule:
-    # 12:07 Moscow time (UTC+3). A few minutes past the hour helps avoid peak queue load.
-    - cron: "7 9 * * *"
+    # Hourly random checks; daily_job.py decides randomly when to publish.
+    - cron: "0 * * * *"
   workflow_dispatch:
 
 permissions:
