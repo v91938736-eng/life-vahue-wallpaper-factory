@@ -5,7 +5,7 @@ from io import BytesIO
 
 from telegram import Bot, InputMediaPhoto
 
-from main import BOT_TOKEN, CHANNEL_ID, THEMES, generate_image
+from main import BOT_TOKEN, CHANNEL_ID, THEMES, format_phone_wallpaper, generate_image
 
 logging.basicConfig(
     level=os.getenv("LOG_LEVEL", "INFO"),
@@ -19,12 +19,13 @@ async def main() -> None:
     for caption, prompt in THEMES:
         log.info("Generating: %s", caption)
         image_bytes = await asyncio.to_thread(generate_image, prompt)
+        image_bytes = await asyncio.to_thread(format_phone_wallpaper, image_bytes)
         photo = BytesIO(image_bytes)
         photo.name = "wallpaper.jpg"
         media.append(
             InputMediaPhoto(
                 media=photo,
-                caption=f"{caption}\nЖизнь Вахуе • Wallpaper Factory",
+                caption=f"Обои от ИИ Вася 🤖\n{caption}\nЖизнь Вахуе",
             )
         )
 
