@@ -89,7 +89,7 @@ async def publish_daily_set(context: ContextTypes.DEFAULT_TYPE) -> None:
             photo.name = "wallpaper.jpg"
             media.append(InputMediaPhoto(
                 media=photo,
-                caption=f"Существо от ИИ Васи каждый день 🤖\n{caption}\nЖизнь Вахуе"))
+                caption=f"Существо от ИИ Васи каждый день 🤖\n{caption}\n\nПубликует AI Вася, чтобы тебе было не скучно.\nЖизнь Вахуе"))
         except Exception:
             log.exception("Image generation failed: %s", caption)
     if not media:
