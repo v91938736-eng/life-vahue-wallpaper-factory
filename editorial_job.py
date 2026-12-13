@@ -147,7 +147,7 @@ def make_card(eyebrow, headline, body="", filename=None):
         y += 82
     if body:
         y += 25
-        for raw in textwrap.wrap(body.replace("\\n", " "), width=46)[:4]:
+        for raw in textwrap.wrap(body.replace("\n", " "), width=46)[:4]:
             draw.text((108, y), raw, font=font(31), fill=(205, 212, 225))
             y += 48
     draw.text((105, height-125), "Подписывайся. Тут жизнь без скуки.", font=font(25), fill=(165, 175, 195))
@@ -238,7 +238,7 @@ def publish_news(lada_only=False):
             items = local
     items.sort(key=lambda x: x["date"], reverse=True)
     if not items:
-        telegram_text("📰 <b>НОВОСТИ</b>\\nСвежих подходящих публикаций пока нет. Вася не будет сочинять новости из воздуха.\\n🤖 Жизнь Вахуе")
+        telegram_text("📰 <b>НОВОСТИ</b>\nСвежих подходящих публикаций пока нет. Вася не будет сочинять новости из воздуха.\n🤖 Жизнь Вахуе")
         return
     item = items[0]
     path = download_image(item["image"])
@@ -246,9 +246,9 @@ def publish_news(lada_only=False):
         path = make_card("Новости ЛАДА" if lada_only else "Новости России", item["title"], item["description"][:150])
     label = "🚘 <b>ЛАДА: ЧТО НОВОГО?</b>" if lada_only else "🇷🇺 <b>НОВОСТИ РОССИИ</b>"
     caption = (
-        f"{label}\\n\\n<b>{html.escape(item['title'])}</b>\\n\\n"
-        f"{html.escape(item['description'][:500])}\\n\\n"
-        f"<a href=\\"{html.escape(item['link'], quote=True)}\\">Источник: {html.escape(item['source'])}</a>\\n"
+        f"{label}\n\n<b>{html.escape(item['title'])}</b>\n\n"
+        f"{html.escape(item['description'][:500])}\n\n"
+        f"<a href='{html.escape(item['link'], quote=True)}'>Источник: {html.escape(item['source'])}</a>\n"
         "🤖 Вася | Жизнь Вахуе"
     )
     telegram_photo(path, caption)
