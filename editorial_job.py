@@ -1,5 +1,6 @@
 import html
 import os
+import random
 import re
 import sys
 import tempfile
@@ -19,11 +20,7 @@ SLOT = os.getenv("EDITORIAL_SLOT", "morning")
 UA = "LifeVahueEditorialBot/2.0 (+https://github.com/v91938736-eng/life-vahue-wallpaper-factory)"
 
 # Русскоязычные российские редакции и информагентства.
-FEEDS = {
-    "ТАСС": "https://tass.ru/rss/v2.xml",
-    "РИА Новости": "https://ria.ru/export/rss2/index.xml",
-    "Лента.ру": "https://lenta.ru/rss",
-}
+FEEDS = {\n    "ТАСС": "https://tass.ru/rss/v2.xml",\n    "РИА Новости": "https://ria.ru/export/rss2/index.xml",\n    "Лента.ру": "https://lenta.ru/rss",\n    "Мотор": "https://motor.ru/exports/rss",\n}
 
 FACTS = [
     "У осьминога три сердца. Два прокачивают кровь через жабры, а третье снабжает остальные органы. И да, кровь у него голубая.",
@@ -217,40 +214,43 @@ def telegram_text(text):
     if '"ok":true' not in result:
         raise RuntimeError("Telegram API rejected post: " + result[:500])
 
-def publish_news():
+def publish_news(lada_only=False):
     items = []
     for source, url in FEEDS.items():
         try:
             items.extend(get_items(source, url))
         except Exception as exc:
             print(f"Лента недоступна: {source}: {exc}")
+    if lada_only:
+        keys = ("лада", "lada", "автоваз", "автоваз", "веста", "гранта", "нива", "ларгус", "азимут")
+        items = [x for x in items if any(k in (x["title"] + " " + x["description"]).lower() for k in keys)]
+    else:
+        # General Russian news: exclude clearly foreign-only stories when possible.
+        foreign = ("трамп", "байден", "сша", "white house", "китай", "евросоюз", "израиль", "иран")
+        domestic = ("росси", "россий", "рф", "москва", "санкт-петербург", "регион", "рубл", "госдум", "правительств")
+        local = [x for x in items if any(k in (x["title"] + " " + x["description"]).lower() for k in domestic)]
+        if local:
+            items = local
     items.sort(key=lambda x: x["date"], reverse=True)
-    selected, used = [], set()
-    for item in items:
-        if item["source"] not in used:
-            selected.append(item)
-            used.add(item["source"])
-        if len(selected) == 3:
-            break
-    if not selected:
-        path = make_card("Новости России", "Сегодня ленты молчат", "Не будем выдумывать новости. Проверим ещё раз позже.")
-        telegram_photo(path, "🇷🇺 <b>НОВОСТИ РОССИИ</b>\nЛенты временно не ответили. Никаких выдуманных сенсаций.")
+    if not items:
+        telegram_text("📰 <b>НОВОСТИ</b>\\nСвежих подходящих публикаций пока нет. Вася не будет сочинять новости из воздуха.\\n🤖 Жизнь Вахуе")
         return
-    for item in selected:
-        path = download_image(item["image"])
-        if not path:
-            path = make_card("Новости России", item["title"], item["description"][:150])
-        caption = (
-            f"🇷🇺 <b>{html.escape(item['title'])}</b>\n\n"
-            f"{html.escape(item['description'][:500])}\n\n"
-            f"<a href=\"{html.escape(item['link'], quote=True)}\">Источник: {html.escape(item['source'])}</a>\n"
-            "🤖 Вася | Жизнь Вахуе"
-        )
-        telegram_photo(path, caption)
-        try:
-            os.remove(path)
-        except OSError:
-            pass
+    item = items[0]
+    path = download_image(item["image"])
+    if not path:
+        path = make_card("Новости ЛАДА" if lada_only else "Новости России", item["title"], item["description"][:150])
+    label = "🚘 <b>ЛАДА: ЧТО НОВОГО?</b>" if lada_only else "🇷🇺 <b>НОВОСТИ РОССИИ</b>"
+    caption = (
+        f"{label}\\n\\n<b>{html.escape(item['title'])}</b>\\n\\n"
+        f"{html.escape(item['description'][:500])}\\n\\n"
+        f"<a href=\\"{html.escape(item['link'], quote=True)}\\">Источник: {html.escape(item['source'])}</a>\\n"
+        "🤖 Вася | Жизнь Вахуе"
+    )
+    telegram_photo(path, caption)
+    try:
+        os.remove(path)
+    except OSError:
+        pass
 
 def publish_fact():
     day = datetime.now(timezone.utc).timetuple().tm_yday
@@ -267,14 +267,24 @@ def publish_evening():
     os.remove(path)
 
 def main():
-    if SLOT == "morning":
-        publish_news()
-    elif SLOT == "fact":
+    # The workflow checks periodically, but the channel gets posts at irregular times.
+    # A quiet check is intentional: it avoids flooding subscribers.
+    if random.random() > 0.32:
+        print("Random quiet check: no post this time.")
+        return
+    slot = random.choices(
+        ["russia", "lada", "fact", "evening"],
+        weights=[40, 25, 15, 20],
+        k=1,
+    )[0]
+    if slot == "russia":
+        publish_news(lada_only=False)
+    elif slot == "lada":
+        publish_news(lada_only=True)
+    elif slot == "fact":
         publish_fact()
-    elif SLOT == "evening":
-        publish_evening()
     else:
-        raise ValueError(f"Unknown EDITORIAL_SLOT: {SLOT}")
+        publish_evening()
 
 if __name__ == "__main__":
     main()
