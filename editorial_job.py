@@ -2,22 +2,27 @@ import html
 import os
 import re
 import sys
+import tempfile
+import textwrap
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
+from io import BytesIO
+
+from PIL import Image, ImageDraw, ImageFont
 
 BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 CHANNEL_ID = os.getenv("CHANNEL_ID", "@LifeVahue")
 SLOT = os.getenv("EDITORIAL_SLOT", "morning")
-UA = "LifeVahueEditorialBot/1.0 (+https://github.com/v91938736-eng/life-vahue-wallpaper-factory)"
+UA = "LifeVahueEditorialBot/2.0 (+https://github.com/v91938736-eng/life-vahue-wallpaper-factory)"
 
+# Русскоязычные российские редакции и информагентства.
 FEEDS = {
-    "BBC News": "https://feeds.bbci.co.uk/news/world/rss.xml",
-    "NASA": "https://www.nasa.gov/feed/",
-    "ScienceDaily": "https://www.sciencedaily.com/rss/all.xml",
-    "The Verge": "https://www.theverge.com/rss/index.xml",
+    "ТАСС": "https://tass.ru/rss/v2.xml",
+    "РИА Новости": "https://ria.ru/export/rss2/index.xml",
+    "Лента.ру": "https://lenta.ru/rss",
 }
 
 FACTS = [
@@ -27,10 +32,20 @@ FACTS = [
     "Молния может нагревать воздух вокруг себя примерно до 30 000 °C. Это в несколько раз горячее поверхности Солнца.",
     "Акулы появились раньше деревьев. Их эволюционная история насчитывает сотни миллионов лет.",
     "Банан с ботанической точки зрения является ягодой, а клубника настоящей ягодой не считается.",
-    "На Международной космической станции можно наблюдать около 16 восходов и закатов за земные сутки.",
+    "На МКС можно наблюдать около 16 восходов и закатов за земные сутки.",
     "У медоносных пчёл есть танец, с помощью которого они сообщают сородичам направление и расстояние до еды.",
     "Некоторые тихоходки способны переживать экстремальные условия, переходя в состояние почти полной остановки обмена веществ.",
     "Свет от Солнца добирается до Земли примерно за восемь минут и двадцать секунд.",
+]
+
+JOKES = [
+    ("ПЛАН НА ДЕНЬ", "1. Проснуться.\n2. Разобраться с делами.\n3. Не трогать ничего, что работает.\n4. Устать так, будто сделал все три пункта."),
+    ("ВЗРОСЛАЯ ЖИЗНЬ", "В детстве хотел быть взрослым.\nТеперь хочу, чтобы кто-нибудь взрослый пришёл и сказал, что делать."),
+    ("МОЯ ПРОДУКТИВНОСТЬ", "Открыл список дел.\nПосмотрел на список дел.\nЗакрыл список дел.\nДень прошёл не зря: список теперь не открыт."),
+    ("ЭКОНОМИЯ", "Решил начать копить деньги.\nПока коплю чеки, чтобы помнить, куда они делись."),
+    ("ОЖИДАНИЕ И РЕАЛЬНОСТЬ", "Планировал лечь пораньше.\nНо интернет снова подкинул расследование на три часа."),
+    ("МОТИВАЦИЯ", "Главное — верить в себя.\nНу или хотя бы верить, что кофе сейчас всё исправит."),
+    ("ТЕХНОЛОГИИ", "Умный дом включил свет, когда я вошёл.\nТеперь осталось научить его выключать мои мысли перед сном."),
 ]
 
 def clean_text(value):
@@ -38,16 +53,37 @@ def clean_text(value):
     value = html.unescape(value)
     return re.sub(r"\\s+", " ", value).strip()
 
-def get_items(source, url, limit=8):
+def image_url(node):
+    for child in node.iter():
+        tag = child.tag.lower()
+        if tag.endswith("}content") or tag.endswith("}thumbnail"):
+            url = child.attrib.get("url", "")
+            if url.startswith("http"):
+                return url
+        if tag.endswith("enclosure"):
+            url = child.attrib.get("url", "")
+            if url.startswith("http") and child.attrib.get("type", "").startswith("image/"):
+                return url
+    description = node.findtext("description") or ""
+    match = re.search(r'<img[^>]+src=["\']([^"\']+)', description, re.I)
+    return match.group(1) if match and match.group(1).startswith("http") else ""
+
+def get_items(source, url, limit=12):
     request = urllib.request.Request(url, headers={"User-Agent": UA})
     with urllib.request.urlopen(request, timeout=20) as response:
         root = ET.fromstring(response.read())
+    nodes = root.findall(".//item")
+    if not nodes:
+        nodes = root.findall(".//{*}entry")
     found = []
-    for node in root.findall(".//item"):
+    for node in nodes:
         title = clean_text(node.findtext("title"))
         link = (node.findtext("link") or "").strip()
-        desc = clean_text(node.findtext("description"))
-        pub = node.findtext("pubDate") or ""
+        if not link:
+            link_node = node.find("{*}link")
+            link = link_node.attrib.get("href", "") if link_node is not None else ""
+        desc = clean_text(node.findtext("description") or node.findtext("{*}summary") or node.findtext("{*}content"))
+        pub = node.findtext("pubDate") or node.findtext("{*}published") or node.findtext("{*}updated") or ""
         if not title or not link.startswith("http"):
             continue
         try:
@@ -55,26 +91,131 @@ def get_items(source, url, limit=8):
             if date.tzinfo is None:
                 date = date.replace(tzinfo=timezone.utc)
         except Exception:
-            date = datetime.min.replace(tzinfo=timezone.utc)
+            try:
+                date = datetime.fromisoformat(pub.replace("Z", "+00:00"))
+                if date.tzinfo is None:
+                    date = date.replace(tzinfo=timezone.utc)
+            except Exception:
+                date = datetime.min.replace(tzinfo=timezone.utc)
         age_hours = (datetime.now(timezone.utc) - date.astimezone(timezone.utc)).total_seconds() / 3600
-        if age_hours > 72 or age_hours < -2:
+        if age_hours > 48 or age_hours < -2:
             continue
-        found.append({"source": source, "title": title, "link": link, "description": desc, "date": date})
+        found.append({
+            "source": source, "title": title, "link": link,
+            "description": desc, "date": date, "image": image_url(node)
+        })
     return sorted(found, key=lambda x: x["date"], reverse=True)[:limit]
 
-def telegram_send(text):
+def font(size, bold=False):
+    candidates = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
+    ]
+    for path in candidates:
+        if os.path.exists(path):
+            return ImageFont.truetype(path, size)
+    return ImageFont.load_default()
+
+def make_card(eyebrow, headline, body="", filename=None):
+    width, height = 1200, 900
+    image = Image.new("RGB", (width, height), (19, 22, 32))
+    draw = ImageDraw.Draw(image)
+    # Simple original branded graphic, no external image service.
+    for y in range(height):
+        t = y / height
+        color = (int(20 + 20*t), int(25 + 12*t), int(42 + 35*t))
+        draw.line((0, y, width, y), fill=color)
+    draw.rounded_rectangle((62, 62, width-62, height-62), radius=38, outline=(100, 115, 145), width=3)
+    draw.text((105, 112), "ЖИЗНЬ ВАХУЕ", font=font(34, True), fill=(255, 190, 75))
+    draw.text((105, 205), eyebrow.upper(), font=font(28, True), fill=(140, 190, 255))
+    words = headline.split()
+    lines, line = [], ""
+    for word in words:
+        test = (line + " " + word).strip()
+        if draw.textbbox((0,0), test, font=font(62, True))[2] > 980 and line:
+            lines.append(line)
+            line = word
+        else:
+            line = test
+    if line:
+        lines.append(line)
+    y = 300
+    for line in lines[:5]:
+        draw.text((105, y), line, font=font(62, True), fill=(248, 248, 250))
+        y += 82
+    if body:
+        y += 25
+        for raw in textwrap.wrap(body.replace("\\n", " "), width=46)[:4]:
+            draw.text((108, y), raw, font=font(31), fill=(205, 212, 225))
+            y += 48
+    draw.text((105, height-125), "Подписывайся. Тут жизнь без скуки.", font=font(25), fill=(165, 175, 195))
+    output = filename or tempfile.mktemp(suffix=".jpg")
+    image.save(output, "JPEG", quality=88)
+    return output
+
+def download_image(url):
+    if not url:
+        return None
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": UA})
+        with urllib.request.urlopen(req, timeout=15) as response:
+            data = response.read(5_000_001)
+        if len(data) > 5_000_000:
+            return None
+        image = Image.open(BytesIO(data)).convert("RGB")
+        image.thumbnail((1200, 900))
+        path = tempfile.mktemp(suffix=".jpg")
+        image.save(path, "JPEG", quality=88)
+        return path
+    except Exception as exc:
+        print(f"Image unavailable: {exc}")
+        return None
+
+def telegram_photo(path, caption):
+    boundary = "----LifeVahueBoundary7MA4YWxkTrZu0gW"
+    fields = {
+        "chat_id": CHANNEL_ID,
+        "caption": caption[:1000],
+        "parse_mode": "HTML",
+    }
+    chunks = []
+    for key, value in fields.items():
+        chunks.extend([
+            f"--{boundary}\r\n".encode(),
+            f'Content-Disposition: form-data; name="{key}"\r\n\r\n'.encode(),
+            str(value).encode("utf-8") + b"\r\n",
+        ])
+    with open(path, "rb") as photo:
+        chunks.extend([
+            f"--{boundary}\r\n".encode(),
+            b'Content-Disposition: form-data; name="photo"; filename="post.jpg"\r\n',
+            b"Content-Type: image/jpeg\r\n\r\n",
+            photo.read(),
+            b"\r\n",
+        ])
+    chunks.append(f"--{boundary}--\r\n".encode())
+    data = b"".join(chunks)
+    url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendPhoto"
+    request = urllib.request.Request(url, data=data, headers={
+        "Content-Type": f"multipart/form-data; boundary={boundary}",
+        "User-Agent": UA,
+    })
+    with urllib.request.urlopen(request, timeout=45) as response:
+        result = response.read().decode()
+    if '"ok":true' not in result:
+        raise RuntimeError("Telegram API rejected photo: " + result[:500])
+
+def telegram_text(text):
     url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
     data = urllib.parse.urlencode({
-        "chat_id": CHANNEL_ID,
-        "text": text,
-        "disable_web_page_preview": "false",
-        "parse_mode": "HTML",
+        "chat_id": CHANNEL_ID, "text": text,
+        "disable_web_page_preview": "false", "parse_mode": "HTML",
     }).encode()
     request = urllib.request.Request(url, data=data, headers={"User-Agent": UA})
     with urllib.request.urlopen(request, timeout=30) as response:
         result = response.read().decode()
     if '"ok":true' not in result:
-        raise RuntimeError("Telegram API rejected the post: " + result[:500])
+        raise RuntimeError("Telegram API rejected post: " + result[:500])
 
 def publish_news():
     items = []
@@ -82,9 +223,8 @@ def publish_news():
         try:
             items.extend(get_items(source, url))
         except Exception as exc:
-            print(f"Feed unavailable: {source}: {exc}")
+            print(f"Лента недоступна: {source}: {exc}")
     items.sort(key=lambda x: x["date"], reverse=True)
-    # Keep one item per source and publish up to three distinct stories.
     selected, used = [], set()
     for item in items:
         if item["source"] not in used:
@@ -93,40 +233,38 @@ def publish_news():
         if len(selected) == 3:
             break
     if not selected:
-        telegram_send("🌍 <b>Новости дня</b>\nСегодня новостные ленты временно не ответили. Не будем выдумывать события. Загляни чуть позже!\n\nЖизнь Вахуе")
+        path = make_card("Новости России", "Сегодня ленты молчат", "Не будем выдумывать новости. Проверим ещё раз позже.")
+        telegram_photo(path, "🇷🇺 <b>НОВОСТИ РОССИИ</b>\nЛенты временно не ответили. Никаких выдуманных сенсаций.")
         return
-    lines = ["🌍 <b>МИР ЗА ПАРУ МИНУТ</b>", "Коротко о том, что попало в новостные ленты:"]
     for item in selected:
-        lines.append("")
-        lines.append(f"• <b>{html.escape(item['title'])}</b>")
-        if item["description"]:
-            lines.append(html.escape(item["description"][:420]))
-        lines.append(f"<a href=\"{html.escape(item['link'], quote=True)}\">Источник: {html.escape(item['source'])}</a>")
-    lines.append("")
-    lines.append("Важное уточнение: это краткий пересказ материалов источников, а не независимая проверка редакции.")
-    lines.append("🤖 Вася | Жизнь Вахуе")
-    telegram_send("\n".join(lines))
+        path = download_image(item["image"])
+        if not path:
+            path = make_card("Новости России", item["title"], item["description"][:150])
+        caption = (
+            f"🇷🇺 <b>{html.escape(item['title'])}</b>\n\n"
+            f"{html.escape(item['description'][:500])}\n\n"
+            f"<a href=\"{html.escape(item['link'], quote=True)}\">Источник: {html.escape(item['source'])}</a>\n"
+            "🤖 Вася | Жизнь Вахуе"
+        )
+        telegram_photo(path, caption)
+        try:
+            os.remove(path)
+        except OSError:
+            pass
 
 def publish_fact():
     day = datetime.now(timezone.utc).timetuple().tm_yday
     fact = FACTS[(day - 1) % len(FACTS)]
-    telegram_send(f"🧠 <b>ФАКТ ДНЯ</b>\n\n{fact}\n\nСохрани, чтобы блеснуть знаниями в самый неподходящий момент.\n\n🤖 Вася | Жизнь Вахуе")
+    path = make_card("Факт дня", "А ТЫ ЗНАЛ?", fact)
+    telegram_photo(path, f"🧠 <b>ФАКТ ДНЯ</b>\n\n{html.escape(fact)}\n\nСохрани, чтобы блеснуть знаниями в самый неподходящий момент.\n🤖 Вася | Жизнь Вахуе")
+    os.remove(path)
 
 def publish_evening():
     day = datetime.now(timezone.utc).timetuple().tm_yday
-    if day % 3 == 0:
-        text = ("🌙 <b>ВЕЧЕРНИЙ ВАХУЙ</b>\n\n"
-                "Человечество изобрело будильник, чтобы вставать раньше. "
-                "Потом изобрело кнопку «отложить», чтобы не вставать. "
-                "Технологический прогресс иногда ходит кругами.\n\n"
-                "🤖 Вася | Жизнь Вахуе")
-    else:
-        text = ("🚀 <b>ТЕХНОЛОГИИ И БУДУЩЕЕ</b>\n\n"
-                "Сегодняшняя мысль: технологии полезны не потому, что они модные, "
-                "а потому, что освобождают время для чего-то человеческого. "
-                "Завтра Вася снова принесёт свежие новости из мира науки и техники.\n\n"
-                "🤖 Вася | Жизнь Вахуе")
-    telegram_send(text)
+    title, joke = JOKES[(day - 1) % len(JOKES)]
+    path = make_card("Юмор на вечер", title, joke)
+    telegram_photo(path, f"😂 <b>{html.escape(title)}</b>\n\n{html.escape(joke)}\n\nОтправь тому, кто сегодня тоже держится на честном слове и кофе.\n🤖 Вася | Жизнь Вахуе")
+    os.remove(path)
 
 def main():
     if SLOT == "morning":
