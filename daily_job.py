@@ -25,7 +25,7 @@ async def main() -> None:
         media.append(
             InputMediaPhoto(
                 media=photo,
-                caption=f"Существо от ИИ Васи каждый день 🤖\n{caption}\nЖизнь Вахуе",
+                caption=f"Обои от ИИ Васи 🤖\n{caption}\nЖизнь Вахуе",
             )
         )
 
