@@ -28,11 +28,9 @@ IMAGE_MODEL = os.getenv("IMAGE_MODEL", "@cf/black-forest-labs/flux-1-schnell")
 tz = ZoneInfo(TIMEZONE)
 
 THEMES = [
-    ("01 / МИЛЫЕ ЖИВОТНЫЕ", "Adorable animal smartphone wallpaper, vertical 9:16 composition, ultra-photorealistic 4K-level detail, lifelike textures, physically realistic lighting, natural proportions, professional high-end photography, no illustration or CGI look. A charming real animal or small group of animals, expressive eyes, natural behavior, soft beautiful light, cozy atmosphere, premium wildlife or pet photography. Choose a fresh species and setting each time. No text, logos or watermark."),
-    ("02 / АВТОМОБИЛИ", "Premium automotive smartphone wallpaper, vertical 9:16 composition, ultra-photorealistic 4K-level detail, lifelike textures, physically realistic lighting, natural proportions, professional high-end photography, no illustration or CGI look. A beautiful modern everyday or classic car, photographed in a striking real-world setting. Cinematic lighting, realistic paint and glass, editorial automotive photography, crisp details. Vary the vehicle and location. No readable brand badges, text or watermark."),
-    ("03 / ПРИРОДА", "Beautiful nature smartphone wallpaper, vertical 9:16 composition, ultra-photorealistic 4K-level detail, lifelike textures, physically realistic lighting, natural proportions, professional high-end photography, no illustration or CGI look. A breathtaking forest, mountain range, lake, ocean, flowers or dramatic natural weather. Photorealistic detail, atmospheric depth, beautiful natural light and a peaceful memorable mood. Choose a fresh scene. No text, logos or watermark."),
-    ("04 / КРАСИВЫЕ ДЕВУШКИ", "Elegant fashion smartphone wallpaper, vertical 9:16 composition, ultra-photorealistic 4K-level detail, lifelike textures, physically realistic lighting, natural proportions, professional high-end photography, no illustration or CGI look. One clearly adult woman, age 25 or older, portrayed tastefully in a stylish fully clothed fashion editorial or cinematic portrait. Sophisticated outfit, confident natural pose, beautiful lighting, realistic photography, artistic composition. Vary appearance, styling and setting. No nudity, sexualized posing, text, logos or watermark."),
-    ("05 / МАШИНЫ МЕЧТЫ", "Dream-car smartphone wallpaper, vertical 9:16 composition, ultra-photorealistic 4K-level detail, lifelike textures, physically realistic lighting, natural proportions, professional high-end photography, no illustration or CGI look. An extraordinary supercar, hypercar, rare performance car or tasteful custom-tuned machine. Dramatic cinematic automotive photography, stunning location, realistic details, powerful but elegant mood. Choose a different vehicle and scene each time. No readable brand badges, text or watermark."),
+    ("01 / ЗЕМЛЯ 🌿", "Create one entirely fictional animal species that has never existed on Earth, guardian of the element EARTH. Invent a coherent, believable anatomy: powerful body, bark-like natural armor, stone and mineral plates, moss, tiny plants and subtle bioluminescent fungi growing naturally on its body. It stands in an ancient primeval forest with roots, ferns and soft rays of sunlight. The creature must be the unmistakable central subject, majestic, mysterious and beautiful, not a collage and not a known real animal. Premium photorealistic fantasy wildlife photography, extremely detailed natural textures, cinematic but physically believable light, vertical 9:16 smartphone wallpaper, 4K-level detail. No text, letters, logos, watermark, frame or border."),
+    ("02 / ВОДА 🌊", "Create one entirely fictional animal species that has never existed on Earth, guardian of the element WATER. Invent a graceful aquatic anatomy unlike any known fish or sea animal: translucent flowing fins, delicate luminous organs, pearlescent scales, elegant tendrils and subtle bioluminescent markings. It swims through a vast crystal-clear deep ocean with sunbeams, drifting particles and mysterious underwater plants. The creature must be the unmistakable central subject, magical yet biologically believable, not a known real animal. Premium photorealistic fantasy wildlife photography, intricate wet translucent textures, cinematic underwater lighting, vertical 9:16 smartphone wallpaper, 4K-level detail. No text, letters, logos, watermark, frame or border."),
+    ("03 / ВОЗДУХ 🪽", "Create one entirely fictional animal species that has never existed on Earth, guardian of the element AIR. Invent a spectacular flying creature with original anatomy: enormous elegant wings, feather-like structures mixed with soft cloudlike filaments, a streamlined body and delicate wind-shaped details. It soars freely above towering clouds and distant mountain peaks in the golden light of dawn. The creature must be the unmistakable central subject, majestic, graceful and believable in flight, not a known bird or real animal. Premium photorealistic fantasy wildlife photography, extremely detailed feathers and textures, cinematic atmospheric depth, vertical 9:16 smartphone wallpaper, 4K-level detail. No text, letters, logos, watermark, frame or border."),
 ]
 
 def format_phone_wallpaper(image_bytes: bytes) -> bytes:
@@ -89,7 +87,7 @@ async def publish_daily_set(context: ContextTypes.DEFAULT_TYPE) -> None:
             photo.name = "wallpaper.jpg"
             media.append(InputMediaPhoto(
                 media=photo,
-                caption=f"Обои от ИИ Вася 🤖\n{caption}\nЖизнь Вахуе"))
+                caption=f"Вася создал новое существо 🤖\n{caption}\nЖизнь Вахуе"))
         except Exception:
             log.exception("Image generation failed: %s", caption)
     if not media:
@@ -103,7 +101,7 @@ async def publish_daily_set(context: ContextTypes.DEFAULT_TYPE) -> None:
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await update.message.reply_text(
-        "🐒 Life Vahue Wallpaper Factory работает.\n"
+        "🐒 Life Vahue Creature Factory работает.\n"
         f"Ежедневная публикация: {POST_HOUR:02d}:{POST_MINUTE:02d} ({TIMEZONE}).")
 
 async def status(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
