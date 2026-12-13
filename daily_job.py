@@ -25,17 +25,17 @@ async def main() -> None:
         media.append(
             InputMediaPhoto(
                 media=photo,
-                caption=f"Обои от ИИ Вася 🤖\n{caption}\nЖизнь Вахуе",
+                caption=f"Существо от ИИ Васи каждый день 🤖\n{caption}\nЖизнь Вахуе",
             )
         )
 
-    if len(media) != 5:
-        raise RuntimeError(f"Expected 5 wallpapers, generated {len(media)}")
+    if len(media) != 3:
+        raise RuntimeError(f"Expected 3 creatures, generated {len(media)}")
 
     async with Bot(token=BOT_TOKEN) as bot:
         await bot.send_media_group(chat_id=CHANNEL_ID, media=media)
 
-    log.info("Successfully published all 5 wallpapers to %s", CHANNEL_ID)
+    log.info("Successfully published all 3 creatures to %s", CHANNEL_ID)
 
 
 if __name__ == "__main__":
