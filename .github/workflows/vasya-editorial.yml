@@ -1,6 +1,11 @@
 name: Vasya editorial publishing
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "editorial_job.py"
+      - ".github/workflows/vasya-editorial.yml"
   schedule:
     # Periodic quiet checks. Editorial posts are probabilistic and have no fixed publishing hours.
     - cron: "0 */3 * * *"
@@ -30,4 +35,5 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           CHANNEL_ID: "@LifeVahue"
+          FORCE_POST: ${{ github.event_name == 'push' && 'true' || 'false' }}
         run: python editorial_job.py
