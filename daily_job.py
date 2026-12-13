@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import os
+import random
 from io import BytesIO
 
 from telegram import Bot, InputMediaPhoto
@@ -15,6 +16,10 @@ log = logging.getLogger("life-vahue-daily-job")
 
 
 async def main() -> None:
+    # Hourly random check: approximately one wallpaper set per day, with no fixed posting hour.
+    if random.random() > (1 / 24):
+        log.info("Random quiet check; no wallpaper set at this check.")
+        return
     media = []
     for caption, prompt in THEMES:
         log.info("Generating: %s", caption)
