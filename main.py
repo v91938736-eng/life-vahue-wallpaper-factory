@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 
 from PIL import Image, ImageOps
 from telegram import InputMediaPhoto, Update
-from telegram.ext import Application, CommandHandler, ContextTypes
+from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"),
                     format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -25,6 +25,8 @@ TIMEZONE = os.getenv("TIMEZONE", "Europe/Moscow")
 POST_HOUR = int(os.getenv("POST_HOUR", "12"))
 POST_MINUTE = int(os.getenv("POST_MINUTE", "0"))
 IMAGE_MODEL = os.getenv("IMAGE_MODEL", "@cf/black-forest-labs/flux-1-schnell")
+FASHION_IMAGE_MODEL = os.getenv("FASHION_IMAGE_MODEL", "openai/gpt-image-2")
+OWNER_TELEGRAM_ID = os.getenv("OWNER_TELEGRAM_ID", "")
 tz = ZoneInfo(TIMEZONE)
 
 THEMES = [
@@ -111,10 +113,119 @@ async def status(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         f"Расписание: ежедневно в {POST_HOUR:02d}:{POST_MINUTE:02d} ({TIMEZONE})\n"
         f"Модель изображений: {IMAGE_MODEL}")
 
+
+def is_fashion_owner(update: Update) -> bool:
+    """Fail closed: fashion tools stay private until the owner ID is configured."""
+    user = update.effective_user
+    return bool(OWNER_TELEGRAM_ID and user and str(user.id) == OWNER_TELEGRAM_ID)
+
+
+async def fashion_help(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not is_fashion_owner(update):
+        await update.message.reply_text("🔒 Режим Vasya Fashion AI доступен только владельцу.")
+        return
+    await update.message.reply_text(
+        "👗 Vasya Fashion AI\n\n"
+        "Пришли своё фото с подписью-описанием желаемого образа.\n"
+        "Например: «Премиальный чёрный streetwear, длинное пальто, "
+        "минималистичная съёмка для модного журнала».\n\n"
+        "Используй только фото совершеннолетнего человека, который дал согласие "
+        "на такую обработку. Режим создаёт fashion-образы в рамках неоткровенной "
+        "эстетики, без раздевания и интимных дипфейков."
+    )
+
+
+def edit_fashion_image(image_bytes: bytes, prompt: str) -> bytes:
+    """Edit a user-provided reference photo through Cloudflare Workers AI."""
+    url = (
+        f"https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}"
+        f"/ai/run/{FASHION_IMAGE_MODEL}"
+    )
+    image_data = "data:image/jpeg;base64," + base64.b64encode(image_bytes).decode("ascii")
+    payload = json.dumps({
+        "prompt": (
+            "Create a polished, photorealistic fashion editorial image based on the "
+            "provided reference photo. Preserve the person's recognizable identity, "
+            "face, age, body proportions and pose. Apply this wardrobe, styling and "
+            "art direction: " + prompt + ". Keep the result tasteful and non-explicit. "
+            "Do not remove clothing, expose intimate areas, or sexualize the person."
+        ),
+        "images": [image_data],
+        "quality": "high",
+        "size": "1024x1536",
+        "output_format": "jpeg",
+    }).encode("utf-8")
+    request = Request(
+        url, data=payload,
+        headers={
+            "Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urlopen(request, timeout=240) as response:
+            data = json.loads(response.read().decode("utf-8"))
+    except HTTPError as exc:
+        details = exc.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"Fashion model HTTP {exc.code}: {details}") from exc
+    except URLError as exc:
+        raise RuntimeError(f"Fashion model connection failed: {exc}") from exc
+
+    if not data.get("success", False):
+        raise RuntimeError(f"Fashion model error: {data.get('errors', data)}")
+    result = data.get("result", {})
+    image_value = result.get("image") or result.get("image_base64")
+    if not image_value:
+        raise RuntimeError("Fashion model response did not contain an output image")
+    if image_value.startswith("data:"):
+        image_value = image_value.split(",", 1)[1]
+    if image_value.startswith("http://") or image_value.startswith("https://"):
+        download = Request(image_value, headers={"User-Agent": "LifeVahueBot/1.0"})
+        with urlopen(download, timeout=120) as response:
+            return response.read()
+    return base64.b64decode(image_value)
+
+
+async def fashion_photo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not is_fashion_owner(update):
+        await update.message.reply_text("🔒 Режим Vasya Fashion AI доступен только владельцу.")
+        return
+    if not update.message.caption or not update.message.caption.strip():
+        await update.message.reply_text(
+            "Добавь к фото подпись с описанием одежды, стиля и атмосферы съёмки."
+        )
+        return
+    description = update.message.caption.strip()
+    if len(description) > 1200:
+        await update.message.reply_text("Описание слишком длинное. Сократи его до 1200 символов.")
+        return
+
+    status_message = await update.message.reply_text("🎨 Создаю fashion-образ. Это может занять пару минут…")
+    try:
+        photo = update.message.photo[-1]
+        telegram_file = await context.bot.get_file(photo.file_id)
+        source = bytes(await telegram_file.download_as_bytearray())
+        edited = await asyncio.to_thread(edit_fashion_image, source, description)
+        output = BytesIO(edited)
+        output.name = "vasya-fashion.jpg"
+        await update.message.reply_photo(
+            photo=output,
+            caption="Vasya Fashion AI 👗\nЖизнь Вахуе"
+        )
+        await status_message.edit_text("Готово ✨")
+    except Exception:
+        log.exception("Fashion image generation failed")
+        await status_message.edit_text(
+            "Не получилось обработать фото. Проверь доступность модели и лимиты Cloudflare AI."
+        )
+
 def main() -> None:
     app = Application.builder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("status", status))
+    app.add_handler(CommandHandler("fashion", fashion_help))
+    app.add_handler(MessageHandler(filters.PHOTO, fashion_photo))
     app.job_queue.run_daily(
         publish_daily_set,
         time=time(hour=POST_HOUR, minute=POST_MINUTE, tzinfo=tz),
