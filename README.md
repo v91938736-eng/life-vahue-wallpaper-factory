@@ -1,8 +1,11 @@
 # Life Vahue Wallpaper Factory 🐒
 
-Daily Telegram wallpaper generator for the Life Vahue channel.
+Automated Telegram editorial and daily wallpaper publisher for the Life Vahue channel.
 
 ## Features
+- Three automated editorial posts per day: RSS-based news digest, science fact, and an evening feature.
+- RSS sources: BBC World, NASA, ScienceDaily, and The Verge. Posts include source links; stale items are skipped.
+- Editorial workflow uses Python standard library only and needs no paid text-generation API.
 - Generates five images per daily run with Cloudflare Workers AI (FLUX.1 Schnell).
 - Themes: cyberpunk, cars, atmosphere, abstract art and a free theme.
 - Publishes images as one Telegram album.
