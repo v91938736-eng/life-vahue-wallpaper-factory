@@ -12,7 +12,8 @@ from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from io import BytesIO
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
+from main import generate_image
 
 BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 CHANNEL_ID = os.getenv("CHANNEL_ID", "@LifeVahue")
@@ -268,12 +269,32 @@ def publish_news(lada_only=False):
     except OSError:
         pass
 
+def make_fact_illustration(fact):
+    prompt = (
+        "Create a breathtaking, highly detailed photorealistic science documentary image "
+        "that directly and accurately illustrates this fact: " + fact + ". "
+        "Use cinematic nature documentary photography, dramatic but natural lighting, "
+        "rich realistic colors, exquisite detail, strong composition, visually beautiful "
+        "and instantly understandable. Wide landscape 4:3 composition. "
+        "No text, no labels, no typography, no logos, no watermark."
+    )
+    raw = generate_image(prompt)
+    with Image.open(BytesIO(raw)) as source:
+        image = ImageOps.fit(source.convert("RGB"), (1200, 900), method=Image.Resampling.LANCZOS)
+        path = tempfile.mktemp(suffix=".jpg")
+        image.save(path, "JPEG", quality=94, optimize=True)
+    return path
+
 def publish_fact():
     day = datetime.now(timezone.utc).timetuple().tm_yday
     fact = FACTS[(day - 1) % len(FACTS)]
-    path = make_card("А НИЧЁ, ТОТ ФАКТ, ЧТО…", "А ТЫ ЗНАЛ?", fact)
-    telegram_photo(path, f"🤯 <b>А НИЧЁ, ТОТ ФАКТ, ЧТО…</b>\n\n{html.escape(fact)}\n\nСохрани, чтобы блеснуть знаниями в самый неподходящий момент.\n🤖 Публикует AI Вася, чтобы тебе было не скучно.\nЖизнь Вахуе")
-    os.remove(path)
+    # Skip rather than publish a plain text card if subject-specific image generation fails.
+    path = make_fact_illustration(fact)
+    try:
+        telegram_photo(path, f"🤯 <b>А НИЧЁ, ТОТ ФАКТ, ЧТО…</b>\\n\\n{html.escape(fact)}\\n\\nСохрани, чтобы блеснуть знаниями в самый неподходящий момент.\\n🤖 Публикует AI Вася, чтобы тебе было не скучно.\\nЖизнь Вахуе")
+    finally:
+        if os.path.exists(path):
+            os.remove(path)
 
 def publish_evening():
     day = datetime.now(timezone.utc).timetuple().tm_yday
