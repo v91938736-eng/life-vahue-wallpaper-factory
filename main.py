@@ -28,11 +28,11 @@ IMAGE_MODEL = os.getenv("IMAGE_MODEL", "@cf/black-forest-labs/flux-1-schnell")
 tz = ZoneInfo(TIMEZONE)
 
 THEMES = [
-    ("01 / МИЛЫЕ ЖИВОТНЫЕ", "Adorable animal smartphone wallpaper, vertical 9:16 composition. A charming real animal or small group of animals, expressive eyes, natural behavior, soft beautiful light, cozy atmosphere, premium wildlife or pet photography. Choose a fresh species and setting each time. No text, logos or watermark."),
-    ("02 / АВТОМОБИЛИ", "Premium automotive smartphone wallpaper, vertical 9:16 composition. A beautiful modern everyday or classic car, photographed in a striking real-world setting. Cinematic lighting, realistic paint and glass, editorial automotive photography, crisp details. Vary the vehicle and location. No readable brand badges, text or watermark."),
-    ("03 / ПРИРОДА", "Beautiful nature smartphone wallpaper, vertical 9:16 composition. A breathtaking forest, mountain range, lake, ocean, flowers or dramatic natural weather. Photorealistic detail, atmospheric depth, beautiful natural light and a peaceful memorable mood. Choose a fresh scene. No text, logos or watermark."),
-    ("04 / КРАСИВЫЕ ДЕВУШКИ", "Elegant fashion smartphone wallpaper, vertical 9:16 composition. One clearly adult woman, age 25 or older, portrayed tastefully in a stylish fully clothed fashion editorial or cinematic portrait. Sophisticated outfit, confident natural pose, beautiful lighting, realistic photography, artistic composition. Vary appearance, styling and setting. No nudity, sexualized posing, text, logos or watermark."),
-    ("05 / МАШИНЫ МЕЧТЫ", "Dream-car smartphone wallpaper, vertical 9:16 composition. An extraordinary supercar, hypercar, rare performance car or tasteful custom-tuned machine. Dramatic cinematic automotive photography, stunning location, realistic details, powerful but elegant mood. Choose a different vehicle and scene each time. No readable brand badges, text or watermark."),
+    ("01 / МИЛЫЕ ЖИВОТНЫЕ", "Adorable animal smartphone wallpaper, vertical 9:16 composition, ultra-photorealistic 4K-level detail, lifelike textures, physically realistic lighting, natural proportions, professional high-end photography, no illustration or CGI look. A charming real animal or small group of animals, expressive eyes, natural behavior, soft beautiful light, cozy atmosphere, premium wildlife or pet photography. Choose a fresh species and setting each time. No text, logos or watermark."),
+    ("02 / АВТОМОБИЛИ", "Premium automotive smartphone wallpaper, vertical 9:16 composition, ultra-photorealistic 4K-level detail, lifelike textures, physically realistic lighting, natural proportions, professional high-end photography, no illustration or CGI look. A beautiful modern everyday or classic car, photographed in a striking real-world setting. Cinematic lighting, realistic paint and glass, editorial automotive photography, crisp details. Vary the vehicle and location. No readable brand badges, text or watermark."),
+    ("03 / ПРИРОДА", "Beautiful nature smartphone wallpaper, vertical 9:16 composition, ultra-photorealistic 4K-level detail, lifelike textures, physically realistic lighting, natural proportions, professional high-end photography, no illustration or CGI look. A breathtaking forest, mountain range, lake, ocean, flowers or dramatic natural weather. Photorealistic detail, atmospheric depth, beautiful natural light and a peaceful memorable mood. Choose a fresh scene. No text, logos or watermark."),
+    ("04 / КРАСИВЫЕ ДЕВУШКИ", "Elegant fashion smartphone wallpaper, vertical 9:16 composition, ultra-photorealistic 4K-level detail, lifelike textures, physically realistic lighting, natural proportions, professional high-end photography, no illustration or CGI look. One clearly adult woman, age 25 or older, portrayed tastefully in a stylish fully clothed fashion editorial or cinematic portrait. Sophisticated outfit, confident natural pose, beautiful lighting, realistic photography, artistic composition. Vary appearance, styling and setting. No nudity, sexualized posing, text, logos or watermark."),
+    ("05 / МАШИНЫ МЕЧТЫ", "Dream-car smartphone wallpaper, vertical 9:16 composition, ultra-photorealistic 4K-level detail, lifelike textures, physically realistic lighting, natural proportions, professional high-end photography, no illustration or CGI look. An extraordinary supercar, hypercar, rare performance car or tasteful custom-tuned machine. Dramatic cinematic automotive photography, stunning location, realistic details, powerful but elegant mood. Choose a different vehicle and scene each time. No readable brand badges, text or watermark."),
 ]
 
 def format_phone_wallpaper(image_bytes: bytes) -> bytes:
@@ -40,12 +40,12 @@ def format_phone_wallpaper(image_bytes: bytes) -> bytes:
     with Image.open(BytesIO(image_bytes)) as source:
         image = ImageOps.fit(
             source.convert("RGB"),
-            (1080, 1920),
+            (2160, 3840),
             method=Image.Resampling.LANCZOS,
             centering=(0.5, 0.5),
         )
         output = BytesIO()
-        image.save(output, format="JPEG", quality=92, optimize=True)
+        image.save(output, format="JPEG", quality=95, optimize=True)
         return output.getvalue()
 
 
