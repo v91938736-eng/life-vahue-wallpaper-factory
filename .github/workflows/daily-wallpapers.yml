@@ -1,0 +1,42 @@
+name: Daily wallpaper publication
+
+on:
+  schedule:
+    # 12:07 Moscow time (UTC+3). A few minutes past the hour helps avoid peak queue load.
+    - cron: "7 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-wallpaper-publication
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Generate and publish wallpapers
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          CHANNEL_ID: "@LifeVahue"
+          TIMEZONE: "Europe/Moscow"
+          POST_HOUR: "12"
+          POST_MINUTE: "0"
+          IMAGE_MODEL: "gpt-image-1"
+        run: python daily_job.py
