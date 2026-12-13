@@ -260,7 +260,7 @@ def publish_news(lada_only=False):
         f"{label}\n\n<b>{html.escape(item['title'])}</b>\n\n"
         f"{html.escape(item['description'][:500])}\n\n"
         f"<a href='{html.escape(item['link'], quote=True)}'>Источник: {html.escape(item['source'])}</a>\n"
-        "🤖 Вася | Жизнь Вахуе"
+        "🤖 Публикует AI Вася, чтобы тебе было не скучно.\nЖизнь Вахуе"
     )
     telegram_photo(path, caption)
     try:
@@ -272,14 +272,14 @@ def publish_fact():
     day = datetime.now(timezone.utc).timetuple().tm_yday
     fact = FACTS[(day - 1) % len(FACTS)]
     path = make_card("А НИЧЁ, ТОТ ФАКТ, ЧТО…", "А ТЫ ЗНАЛ?", fact)
-    telegram_photo(path, f"🤯 <b>А НИЧЁ, ТОТ ФАКТ, ЧТО…</b>\n\n{html.escape(fact)}\n\nСохрани, чтобы блеснуть знаниями в самый неподходящий момент.\n🤖 Вася | Жизнь Вахуе")
+    telegram_photo(path, f"🤯 <b>А НИЧЁ, ТОТ ФАКТ, ЧТО…</b>\n\n{html.escape(fact)}\n\nСохрани, чтобы блеснуть знаниями в самый неподходящий момент.\n🤖 Публикует AI Вася, чтобы тебе было не скучно.\nЖизнь Вахуе")
     os.remove(path)
 
 def publish_evening():
     day = datetime.now(timezone.utc).timetuple().tm_yday
     title, joke = JOKES[(day - 1) % len(JOKES)]
     path = make_card("Юмор на вечер", title, joke)
-    telegram_photo(path, f"😂 <b>{html.escape(title)}</b>\n\n{html.escape(joke)}\n\nОтправь тому, кто сегодня тоже держится на честном слове и кофе.\n🤖 Вася | Жизнь Вахуе")
+    telegram_photo(path, f"😂 <b>{html.escape(title)}</b>\n\n{html.escape(joke)}\n\nОтправь тому, кто сегодня тоже держится на честном слове и кофе.\n🤖 Публикует AI Вася, чтобы тебе было не скучно.\nЖизнь Вахуе")
     os.remove(path)
 
 def publish_movie():
@@ -295,7 +295,7 @@ def publish_movie():
         f"{html.escape(movie['description'])}\n\n"
         f"<a href='{html.escape(movie['url'], quote=True)}'>Официальный сайт фильма</a>\n"
         "Приятного просмотра. И не пытайся после этого проверять, та ли у тебя реальность. 😏\n"
-        "🤖 Вася | Жизнь Вахуе"
+        "🤖 Публикует AI Вася, чтобы тебе было не скучно.\nЖизнь Вахуе"
     )
     telegram_photo(path, caption)
     try:
