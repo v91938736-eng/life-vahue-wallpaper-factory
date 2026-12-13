@@ -68,6 +68,7 @@ def telegram_send(text):
         "chat_id": CHANNEL_ID,
         "text": text,
         "disable_web_page_preview": "false",
+        "parse_mode": "HTML",
     }).encode()
     request = urllib.request.Request(url, data=data, headers={"User-Agent": UA})
     with urllib.request.urlopen(request, timeout=30) as response:
