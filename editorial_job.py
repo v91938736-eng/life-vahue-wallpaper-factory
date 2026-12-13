@@ -274,7 +274,7 @@ def publish_evening():
 def main():
     # The workflow checks periodically, but the channel gets posts at irregular times.
     # A quiet check is intentional: it avoids flooding subscribers.
-    if random.random() > 0.32:
+    if os.getenv("FORCE_POST", "false").lower() != "true" and random.random() > 0.32:
         print("Random quiet check: no post this time.")
         return
     slot = random.choices(
