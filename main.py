@@ -9,6 +9,7 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 from zoneinfo import ZoneInfo
 
+from PIL import Image, ImageOps
 from telegram import InputMediaPhoto, Update
 from telegram.ext import Application, CommandHandler, ContextTypes
 
@@ -27,12 +28,26 @@ IMAGE_MODEL = os.getenv("IMAGE_MODEL", "@cf/black-forest-labs/flux-1-schnell")
 tz = ZoneInfo(TIMEZONE)
 
 THEMES = [
-    ("01 / КИБЕРПАНК", "Premium cinematic smartphone wallpaper, vertical 2:3 composition. Original cyberpunk city at night, rain-soaked streets, neon reflections, intricate futuristic architecture, atmospheric depth, sophisticated color grading, photorealistic concept art. No text, logos or watermark. Leave calm negative space near the top."),
+    ("01 / КИБЕРПАНК", "Premium cinematic smartphone wallpaper, vertical 9:16 composition. Original cyberpunk city at night, rain-soaked streets, neon reflections, intricate futuristic architecture, atmospheric depth, sophisticated color grading, photorealistic concept art. No text, logos or watermark. Leave calm negative space near the top."),
     ("02 / АВТОМОБИЛИ", "Premium automotive smartphone wallpaper, vertical 2:3 composition. A striking modern performance car in a cinematic real-world location, dramatic lighting, realistic materials, editorial automotive photography, crisp details. Choose a fresh car and setting. No visible brand badges, text or watermark."),
     ("03 / АТМОСФЕРА", "Atmospheric smartphone wallpaper, vertical 2:3 composition. An evocative landscape, city street, coastline or architectural scene at a memorable hour, cinematic light, subtle weather, rich sense of place, photorealistic detail. Invent a fresh scene. No text, logos or watermark."),
     ("04 / АБСТРАКЦИЯ", "High-end abstract smartphone wallpaper, vertical 2:3 composition. Distinctive sculptural forms, elegant geometry, beautiful material textures, refined gradients and dramatic studio lighting. Bold, modern and balanced. Invent a new palette. No text, logos or watermark."),
     ("05 / СВОБОДНАЯ ТЕМА", "Exceptional original smartphone wallpaper, vertical 2:3 composition. Choose a surprising, visually powerful subject that would make an excellent premium phone wallpaper. Artistic, cinematic, detailed, emotionally evocative, beautiful lighting. Avoid generic cyberpunk, cars, landscapes or abstract motifs. No text, logos or watermark."),
 ]
+
+def format_phone_wallpaper(image_bytes: bytes) -> bytes:
+    """Crop and resize generated art to a true 9:16 phone wallpaper."""
+    with Image.open(BytesIO(image_bytes)) as source:
+        image = ImageOps.fit(
+            source.convert("RGB"),
+            (1080, 1920),
+            method=Image.Resampling.LANCZOS,
+            centering=(0.5, 0.5),
+        )
+        output = BytesIO()
+        image.save(output, format="JPEG", quality=92, optimize=True)
+        return output.getvalue()
+
 
 def generate_image(prompt: str) -> bytes:
     url = (f"https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}"
@@ -69,11 +84,12 @@ async def publish_daily_set(context: ContextTypes.DEFAULT_TYPE) -> None:
     for caption, prompt in THEMES:
         try:
             image_bytes = await asyncio.to_thread(generate_image, prompt)
+            image_bytes = await asyncio.to_thread(format_phone_wallpaper, image_bytes)
             photo = BytesIO(image_bytes)
             photo.name = "wallpaper.jpg"
             media.append(InputMediaPhoto(
                 media=photo,
-                caption=f"{caption}\nЖизнь Вахуе • Wallpaper Factory"))
+                caption=f"Обои от ИИ Вася 🤖\n{caption}\nЖизнь Вахуе"))
         except Exception:
             log.exception("Image generation failed: %s", caption)
     if not media:
