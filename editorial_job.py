@@ -272,24 +272,11 @@ def publish_evening():
     os.remove(path)
 
 def main():
-    # The workflow checks periodically, but the channel gets posts at irregular times.
-    # A quiet check is intentional: it avoids flooding subscribers.
+    # Keep only the fact rubric. Publication checks remain irregular.
     if os.getenv("FORCE_POST", "false").lower() != "true" and random.random() > 0.32:
-        print("Random quiet check: no post this time.")
+        print("Random quiet check: no fact post this time.")
         return
-    slot = random.choices(
-        ["russia", "lada", "fact", "evening"],
-        weights=[40, 25, 15, 20],
-        k=1,
-    )[0]
-    if slot == "russia":
-        publish_news(lada_only=False)
-    elif slot == "lada":
-        publish_news(lada_only=True)
-    elif slot == "fact":
-        publish_fact()
-    else:
-        publish_evening()
+    publish_fact()
 
 if __name__ == "__main__":
     main()
