@@ -44,6 +44,12 @@ jobs:
           else
             echo "EDITORIAL_SLOT=evening" >> "$GITHUB_ENV"
           fi
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install image library
+        run: pip install 'Pillow>=10.3.0'
       - name: Publish editorial post
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
