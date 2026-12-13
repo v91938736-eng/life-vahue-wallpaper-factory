@@ -1,0 +1,39 @@
+name: Nightly movie recommendation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "editorial_job.py"
+      - ".github/workflows/nightly-movie.yml"
+  schedule:
+    # 20:00 Moscow time (17:00 UTC)
+    - cron: "0 17 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-movie-publishing
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install image library
+        run: pip install 'Pillow>=10.3.0'
+      - name: Publish movie of the night
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHANNEL_ID: "@LifeVahue"
+          EDITORIAL_MODE: "movie"
+        run: python editorial_job.py
