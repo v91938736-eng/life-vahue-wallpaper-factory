@@ -260,8 +260,8 @@ def publish_news(lada_only=False):
 def publish_fact():
     day = datetime.now(timezone.utc).timetuple().tm_yday
     fact = FACTS[(day - 1) % len(FACTS)]
-    path = make_card("Факт дня", "А ТЫ ЗНАЛ?", fact)
-    telegram_photo(path, f"🧠 <b>ФАКТ ДНЯ</b>\n\n{html.escape(fact)}\n\nСохрани, чтобы блеснуть знаниями в самый неподходящий момент.\n🤖 Вася | Жизнь Вахуе")
+    path = make_card("А НИЧЁ, ТОТ ФАКТ, ЧТО…", "А ТЫ ЗНАЛ?", fact)
+    telegram_photo(path, f"🤯 <b>А НИЧЁ, ТОТ ФАКТ, ЧТО…</b>\n\n{html.escape(fact)}\n\nСохрани, чтобы блеснуть знаниями в самый неподходящий момент.\n🤖 Вася | Жизнь Вахуе")
     os.remove(path)
 
 def publish_evening():
