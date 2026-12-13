@@ -33,10 +33,11 @@ jobs:
       - name: Generate and publish wallpapers
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CHANNEL_ID: "@LifeVahue"
           TIMEZONE: "Europe/Moscow"
           POST_HOUR: "12"
           POST_MINUTE: "0"
-          IMAGE_MODEL: "gpt-image-1"
+          IMAGE_MODEL: "@cf/black-forest-labs/flux-1-schnell"
         run: python daily_job.py
