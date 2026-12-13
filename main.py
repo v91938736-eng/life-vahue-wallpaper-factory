@@ -1,12 +1,14 @@
 import asyncio
 import base64
+import json
 import logging
 import os
 from datetime import time
 from io import BytesIO
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
 from zoneinfo import ZoneInfo
 
-from openai import OpenAI
 from telegram import InputMediaPhoto, Update
 from telegram.ext import Application, CommandHandler, ContextTypes
 
@@ -15,14 +17,13 @@ logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"),
 log = logging.getLogger("life-vahue-factory")
 
 BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
-OPENAI_API_KEY = os.environ["OPENAI_API_KEY"]
+CLOUDFLARE_ACCOUNT_ID = os.environ["CLOUDFLARE_ACCOUNT_ID"]
+CLOUDFLARE_API_TOKEN = os.environ["CLOUDFLARE_API_TOKEN"]
 CHANNEL_ID = os.getenv("CHANNEL_ID", "@LifeVahue")
 TIMEZONE = os.getenv("TIMEZONE", "Europe/Moscow")
 POST_HOUR = int(os.getenv("POST_HOUR", "12"))
 POST_MINUTE = int(os.getenv("POST_MINUTE", "0"))
-IMAGE_MODEL = os.getenv("IMAGE_MODEL", "gpt-image-1")
-
-client = OpenAI(api_key=OPENAI_API_KEY)
+IMAGE_MODEL = os.getenv("IMAGE_MODEL", "@cf/black-forest-labs/flux-1-schnell")
 tz = ZoneInfo(TIMEZONE)
 
 THEMES = [
@@ -34,9 +35,33 @@ THEMES = [
 ]
 
 def generate_image(prompt: str) -> bytes:
-    result = client.images.generate(model=IMAGE_MODEL, prompt=prompt,
-                                    size="1024x1536", output_format="jpeg")
-    return base64.b64decode(result.data[0].b64_json)
+    url = (f"https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}"
+           f"/ai/run/{IMAGE_MODEL}")
+    payload = json.dumps({"prompt": prompt, "steps": 4}).encode("utf-8")
+    request = Request(
+        url,
+        data=payload,
+        headers={
+            "Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urlopen(request, timeout=180) as response:
+            data = json.loads(response.read().decode("utf-8"))
+    except HTTPError as exc:
+        details = exc.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"Cloudflare AI HTTP {exc.code}: {details}") from exc
+    except URLError as exc:
+        raise RuntimeError(f"Cloudflare AI connection failed: {exc}") from exc
+
+    if not data.get("success", False):
+        raise RuntimeError(f"Cloudflare AI error: {data.get('errors', data)}")
+    image_b64 = data.get("result", {}).get("image")
+    if not image_b64:
+        raise RuntimeError("Cloudflare AI response did not contain result.image")
+    return base64.b64decode(image_b64)
 
 async def publish_daily_set(context: ContextTypes.DEFAULT_TYPE) -> None:
     log.info("Generating daily wallpaper set for %s", CHANNEL_ID)
