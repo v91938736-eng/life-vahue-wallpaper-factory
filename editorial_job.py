@@ -20,7 +20,12 @@ SLOT = os.getenv("EDITORIAL_SLOT", "morning")
 UA = "LifeVahueEditorialBot/2.0 (+https://github.com/v91938736-eng/life-vahue-wallpaper-factory)"
 
 # Русскоязычные российские редакции и информагентства.
-FEEDS = {\n    "ТАСС": "https://tass.ru/rss/v2.xml",\n    "РИА Новости": "https://ria.ru/export/rss2/index.xml",\n    "Лента.ру": "https://lenta.ru/rss",\n    "Мотор": "https://motor.ru/exports/rss",\n}
+FEEDS = {
+    "ТАСС": "https://tass.ru/rss/v2.xml",
+    "РИА Новости": "https://ria.ru/export/rss2/index.xml",
+    "Лента.ру": "https://lenta.ru/rss",
+    "Мотор": "https://motor.ru/exports/rss",
+}
 
 FACTS = [
     "У осьминога три сердца. Два прокачивают кровь через жабры, а третье снабжает остальные органы. И да, кровь у него голубая.",
