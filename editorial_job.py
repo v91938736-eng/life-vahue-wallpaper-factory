@@ -40,6 +40,17 @@ FACTS = [
     "Свет от Солнца добирается до Земли примерно за восемь минут и двадцать секунд.",
 ]
 
+
+MOVIE_OF_THE_NIGHT = {
+    "title": "Связь (Coherence)",
+    "year": "2013",
+    "genre": "Фантастика • триллер • детектив",
+    "duration": "89 минут",
+    "image": "https://www.coherencethemovie.com/wp-content/uploads/2018/09/coherence_h.jpg",
+    "url": "https://www.coherencethemovie.com/",
+    "description": "Компания друзей собирается на ужин в ночь пролёта кометы. После странного события привычная реальность начинает давать сбои, а доверять друг другу становится всё труднее. Камерный, напряжённый фильм с идеей, которая ещё долго крутится в голове."
+}
+
 JOKES = [
     ("ПЛАН НА ДЕНЬ", "1. Проснуться.\n2. Разобраться с делами.\n3. Не трогать ничего, что работает.\n4. Устать так, будто сделал все три пункта."),
     ("ВЗРОСЛАЯ ЖИЗНЬ", "В детстве хотел быть взрослым.\nТеперь хочу, чтобы кто-нибудь взрослый пришёл и сказал, что делать."),
@@ -271,7 +282,32 @@ def publish_evening():
     telegram_photo(path, f"😂 <b>{html.escape(title)}</b>\n\n{html.escape(joke)}\n\nОтправь тому, кто сегодня тоже держится на честном слове и кофе.\n🤖 Вася | Жизнь Вахуе")
     os.remove(path)
 
+def publish_movie():
+    movie = MOVIE_OF_THE_NIGHT
+    path = download_image(movie["image"])
+    if not path:
+        path = make_card("Фильм на ночь", movie["title"], movie["description"])
+    caption = (
+        f"🌙 <b>ФИЛЬМ НА НОЧЬ</b>\n\n"
+        f"🎬 <b>{html.escape(movie['title'])}</b> ({movie['year']})\n"
+        f"Жанр: {html.escape(movie['genre'])}\n"
+        f"Хронометраж: {movie['duration']}\n\n"
+        f"{html.escape(movie['description'])}\n\n"
+        f"<a href='{html.escape(movie['url'], quote=True)}'>Официальный сайт фильма</a>\n"
+        "Приятного просмотра. И не пытайся после этого проверять, та ли у тебя реальность. 😏\n"
+        "🤖 Вася | Жизнь Вахуе"
+    )
+    telegram_photo(path, caption)
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
 def main():
+    mode = os.getenv("EDITORIAL_MODE", "fact").lower()
+    if mode == "movie":
+        publish_movie()
+        return
     # Keep only the fact rubric. Publication checks remain irregular.
     if os.getenv("FORCE_POST", "false").lower() != "true" and random.random() > 0.32:
         print("Random quiet check: no fact post this time.")
