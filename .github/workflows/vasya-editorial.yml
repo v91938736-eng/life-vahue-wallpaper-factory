@@ -1,0 +1,51 @@
+name: Vasya editorial publishing
+
+on:
+  schedule:
+    # 08:15, 13:15 and 18:15 Moscow time (UTC+3)
+    - cron: "15 5 * * *"
+    - cron: "15 10 * * *"
+    - cron: "15 15 * * *"
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: "Editorial format"
+        required: true
+        default: "morning"
+        type: choice
+        options:
+          - morning
+          - fact
+          - evening
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vasya-editorial-publishing
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set editorial slot
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "EDITORIAL_SLOT=${{ inputs.slot }}" >> "$GITHUB_ENV"
+          elif [ "${{ github.event.schedule }}" = "15 5 * * *" ]; then
+            echo "EDITORIAL_SLOT=morning" >> "$GITHUB_ENV"
+          elif [ "${{ github.event.schedule }}" = "15 10 * * *" ]; then
+            echo "EDITORIAL_SLOT=fact" >> "$GITHUB_ENV"
+          else
+            echo "EDITORIAL_SLOT=evening" >> "$GITHUB_ENV"
+          fi
+      - name: Publish editorial post
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHANNEL_ID: "@LifeVahue"
+        run: python editorial_job.py
